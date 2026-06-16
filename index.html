@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>멘델의 유전 법칙 시뮬레이터</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, #e8f5e9 0%, #f3e5f5 100%);
+      min-height: 100vh;
+      color: #2d2d2d;
+    }
+
+    header {
+      background: linear-gradient(90deg, #388e3c, #7b1fa2);
+      color: white;
+      padding: 24px 32px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    }
+    header h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: 1px; }
+    header p  { margin-top: 6px; font-size: 0.95rem; opacity: 0.88; }
+
+    .badge {
+      display: inline-block;
+      background: rgba(255,255,255,0.22);
+      border: 1.5px solid rgba(255,255,255,0.4);
+      border-radius: 20px;
+      padding: 3px 14px;
+      font-size: 0.82rem;
+      margin-top: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    main {
+      max-width: 960px;
+      margin: 32px auto;
+      padding: 0 16px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 18px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.09);
+      padding: 28px 32px;
+    }
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #388e3c;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title span { font-size: 1.2rem; }
+
+    /* Parents row */
+    .parents-row {
+      display: grid;
+      grid-template-columns: 1fr 60px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .parent-box {
+      border: 2px solid #e0e0e0;
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      transition: border-color 0.2s;
+    }
+    .parent-box:hover { border-color: #9c27b0; }
+    .parent-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #888;
+      margin-bottom: 10px;
+    }
+    .parent-pea {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 12px;
+    }
+    select {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 2px solid #ddd;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #fafafa;
+      transition: border-color 0.2s;
+    }
+    select:focus { outline: none; border-color: #7b1fa2; }
+    .cross-icon {
+      font-size: 2rem;
+      color: #9c27b0;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* Punnett Square */
+    .punnett-wrapper { overflow-x: auto; }
+    .punnett-table {
+      border-collapse: collapse;
+      margin: 0 auto;
+      min-width: 260px;
+    }
+    .punnett-table th, .punnett-table td {
+      border: 2px solid #bdbdbd;
+      width: 80px;
+      height: 72px;
+      text-align: center;
+      vertical-align: middle;
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+    .punnett-table th {
+      background: linear-gradient(135deg, #388e3c, #66bb6a);
+      color: white;
+      font-size: 1.15rem;
+    }
+    .punnett-table th.corner {
+      background: #f5f5f5;
+      color: #aaa;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+    .punnett-table td {
+      background: #fafafa;
+      cursor: default;
+      position: relative;
+      padding: 6px 4px;
+    }
+    .punnett-table td:hover { background: #f3e5f5; }
+    .punnett-cell-geno { font-size: 1rem; display: block; }
+    .punnett-cell-pea  { font-size: 1.45rem; display: block; margin-top: 2px; }
+
+    /* Charts */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+    @media (max-width: 620px) { .charts-row { grid-template-columns: 1fr; } }
+
+    .chart-box {}
+    .chart-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #555;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .bar-label {
+      width: 80px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .bar-track {
+      flex: 1;
+      height: 32px;
+      background: #f0f0f0;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 8px;
+      transition: width 0.5s cubic-bezier(.4,0,.2,1);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: white;
+      min-width: 0;
+    }
+    .bar-pct {
+      width: 44px;
+      text-align: left;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #444;
+      flex-shrink: 0;
+    }
+
+    .color-RR  { background: linear-gradient(90deg, #43a047, #66bb6a); }
+    .color-Rr  { background: linear-gradient(90deg, #7b1fa2, #ab47bc); }
+    .color-rr  { background: linear-gradient(90deg, #e53935, #ef9a9a); }
+    .color-round    { background: linear-gradient(90deg, #2e7d32, #81c784); }
+    .color-wrinkled { background: linear-gradient(90deg, #bf360c, #ff8a65); }
+
+    /* Ratio text */
+    .ratio-text {
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #5d4037;
+      margin-top: 14px;
+      letter-spacing: 0.3px;
+    }
+
+    /* Pea SVG legend */
+    .legend-row {
+      display: flex;
+      gap: 28px;
+      justify-content: center;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #555;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 16px;
+      margin-top: 4px;
+    }
+    .summary-item {
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+    }
+    .summary-item.genotype { background: #f3e5f5; }
+    .summary-item.phenotype-round    { background: #e8f5e9; }
+    .summary-item.phenotype-wrinkled { background: #fbe9e7; }
+    .summary-num  { font-size: 1.6rem; font-weight: 800; }
+    .summary-desc { font-size: 0.8rem; color: #777; margin-top: 4px; }
+
+    footer {
+      text-align: center;
+      padding: 18px;
+      font-size: 0.8rem;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🌱 멘델의 유전 법칙 시뮬레이터</h1>
+  <p>완두콩의 종자 모양 형질을 이용해 멘델의 분리의 법칙을 탐구해보세요</p>
+  <div class="badge">우성 R (둥근 완두) &nbsp;×&nbsp; 열성 r (주름진 완두)</div>
+</header>
+
+<main>
+
+  <!-- 부모 선택 -->
+  <div class="card">
+    <div class="card-title"><span>👨‍👩‍👧</span> 부모 유전자형 선택</div>
+    <div class="parents-row">
+      <div class="parent-box">
+        <div class="parent-label">부모 1 (P₁)</div>
+        <svg class="parent-pea" id="pea-svg-1" viewBox="0 0 64 64"></svg>
+        <select id="parent1">
+          <option value="RR">RR (동형 우성)</option>
+          <option value="Rr" selected>Rr (이형 접합)</option>
+          <option value="rr">rr (동형 열성)</option>
+        </select>
+      </div>
+      <div class="cross-icon">✕</div>
+      <div class="parent-box">
+        <div class="parent-label">부모 2 (P₂)</div>
+        <svg class="parent-pea" id="pea-svg-2" viewBox="0 0 64 64"></svg>
+        <select id="parent2">
+          <option value="RR">RR (동형 우성)</option>
+          <option value="Rr" selected>Rr (이형 접합)</option>
+          <option value="rr">rr (동형 열성)</option>
+        </select>
+      </div>
+    </div>
+    <div class="legend-row" style="margin-top:20px;">
+      <div class="legend-item">
+        <svg width="28" height="28" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#4caf50"/><circle cx="32" cy="32" r="20" fill="#81c784"/></svg>
+        둥근 완두 (R_ : 우성)
+      </div>
+      <div class="legend-item">
+        <svg width="28" height="28" viewBox="0 0 64 64"><ellipse cx="32" cy="32" rx="29" ry="22" fill="#d84315"/><path d="M10 32 Q20 24 32 32 Q44 40 54 32" stroke="#ff8a65" stroke-width="3" fill="none"/><path d="M10 32 Q20 24 32 32 Q44 40 54 32" stroke="#ff8a65" stroke-width="3" fill="none" transform="translate(0,-6)"/><path d="M10 32 Q20 24 32 32 Q44 40 54 32" stroke="#ff8a65" stroke-width="3" fill="none" transform="translate(0,6)"/></svg>
+        주름진 완두 (rr : 열성)
+      </div>
+    </div>
+  </div>
+
+  <!-- 푸넷 사각형 -->
+  <div class="card">
+    <div class="card-title"><span>🔲</span> 푸넷 사각형 (Punnett Square)</div>
+    <div class="punnett-wrapper">
+      <table class="punnett-table" id="punnett-table"></table>
+    </div>
+  </div>
+
+  <!-- 막대그래프 -->
+  <div class="card">
+    <div class="card-title"><span>📊</span> 자손 비율 시각화</div>
+    <div class="charts-row">
+      <div class="chart-box">
+        <div class="chart-title">유전자형 비율</div>
+        <div id="geno-chart"></div>
+        <div class="ratio-text" id="geno-ratio"></div>
+      </div>
+      <div class="chart-box">
+        <div class="chart-title">표현형 비율</div>
+        <div id="pheno-chart"></div>
+        <div class="ratio-text" id="pheno-ratio"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 요약 -->
+  <div class="card">
+    <div class="card-title"><span>📋</span> 교배 결과 요약</div>
+    <div class="summary-grid" id="summary-grid"></div>
+  </div>
+
+</main>
+
+<footer>멘델의 유전 법칙 시뮬레이터 &mdash; 완두콩 종자 모양 형질 (단일 유전자 우열 관계)</footer>
+
+<script>
+  // ── SVG 완두콩 그리기 ──────────────────────────────────────────
+  function peaSVG(genotype) {
+    const isDominant = genotype !== 'rr';
+    if (isDominant) {
+      return `<circle cx="32" cy="32" r="29" fill="#388e3c"/>
+              <circle cx="32" cy="32" r="20" fill="#66bb6a"/>
+              <circle cx="24" cy="24" r="5" fill="rgba(255,255,255,0.22)"/>`;
+    } else {
+      return `<ellipse cx="32" cy="32" rx="29" ry="22" fill="#bf360c"/>
+              <path d="M8 32 Q20 22 32 32 Q44 42 56 32" stroke="#ff8a65" stroke-width="3.5" fill="none"/>
+              <path d="M8 32 Q20 22 32 32 Q44 42 56 32" stroke="#ff8a65" stroke-width="3.5" fill="none" transform="translate(0,-8)"/>
+              <path d="M8 32 Q20 22 32 32 Q44 42 56 32" stroke="#ff8a65" stroke-width="3.5" fill="none" transform="translate(0,8)"/>`;
+    }
+  }
+
+  function cellPeaEmoji(genotype) {
+    return genotype === 'rr' ? '🟠' : '🟢';
+  }
+
+  // ── 유전자 분해 ────────────────────────────────────────────────
+  function getGametes(genotype) {
+    if (genotype === 'RR') return ['R', 'R'];
+    if (genotype === 'Rr') return ['R', 'r'];
+    return ['r', 'r'];
+  }
+
+  function combineAlleles(a, b) {
+    if (a === 'R' && b === 'R') return 'RR';
+    if (a === 'r' && b === 'r') return 'rr';
+    return 'Rr';
+  }
+
+  function isPhenotypeDominant(g) { return g !== 'rr'; }
+
+  // ── 메인 계산 & 렌더링 ─────────────────────────────────────────
+  function update() {
+    const g1 = document.getElementById('parent1').value;
+    const g2 = document.getElementById('parent2').value;
+
+    // 부모 콩 아이콘 업데이트
+    document.getElementById('pea-svg-1').innerHTML = peaSVG(g1);
+    document.getElementById('pea-svg-2').innerHTML = peaSVG(g2);
+
+    const gam1 = getGametes(g1);
+    const gam2 = getGametes(g2);
+
+    // 4가지 조합
+    const offspring = [];
+    for (const a of gam1) {
+      for (const b of gam2) {
+        offspring.push(combineAlleles(a, b));
+      }
+    }
+
+    // 유전자형 카운트
+    const genoCounts = { RR: 0, Rr: 0, rr: 0 };
+    offspring.forEach(o => genoCounts[o]++);
+
+    // 표현형 카운트
+    const phenoCounts = { round: 0, wrinkled: 0 };
+    offspring.forEach(o => {
+      if (isPhenotypeDominant(o)) phenoCounts.round++;
+      else phenoCounts.wrinkled++;
+    });
+
+    renderPunnett(gam1, gam2);
+    renderGenoChart(genoCounts);
+    renderPhenoChart(phenoCounts);
+    renderSummary(genoCounts, phenoCounts);
+  }
+
+  // ── 푸넷 사각형 ────────────────────────────────────────────────
+  function renderPunnett(gam1, gam2) {
+    const tbl = document.getElementById('punnett-table');
+    tbl.innerHTML = '';
+
+    // 헤더 행
+    const headerRow = document.createElement('tr');
+    const corner = document.createElement('th');
+    corner.className = 'corner';
+    corner.textContent = 'P₁ \\ P₂';
+    headerRow.appendChild(corner);
+    gam2.forEach(g => {
+      const th = document.createElement('th');
+      th.textContent = g;
+      headerRow.appendChild(th);
+    });
+    tbl.appendChild(headerRow);
+
+    // 데이터 행
+    gam1.forEach(a => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.textContent = a;
+      tr.appendChild(th);
+      gam2.forEach(b => {
+        const td = document.createElement('td');
+        const combo = combineAlleles(a, b);
+        const isDom = isPhenotypeDominant(combo);
+        const color = isDom ? '#e8f5e9' : '#fbe9e7';
+        td.style.background = color;
+        td.innerHTML = `<span class="punnett-cell-pea">${isDom ? '🟢' : '🟠'}</span>
+                        <span class="punnett-cell-geno">${combo}</span>`;
+        tr.appendChild(td);
+      });
+      tbl.appendChild(tr);
+    });
+  }
+
+  // ── 유전자형 막대그래프 ────────────────────────────────────────
+  function renderGenoChart(counts) {
+    const total = 4;
+    const container = document.getElementById('geno-chart');
+    container.innerHTML = '';
+
+    const items = [
+      { key: 'RR', label: 'RR', colorClass: 'color-RR' },
+      { key: 'Rr', label: 'Rr', colorClass: 'color-Rr' },
+      { key: 'rr', label: 'rr', colorClass: 'color-rr' },
+    ];
+
+    items.forEach(({ key, label, colorClass }) => {
+      const cnt = counts[key];
+      const pct = (cnt / total * 100).toFixed(0);
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      row.innerHTML = `
+        <div class="bar-label">${label}</div>
+        <div class="bar-track">
+          <div class="bar-fill ${colorClass}" style="width:${pct}%">
+            ${pct > 15 ? cnt + '/4' : ''}
+          </div>
+        </div>
+        <div class="bar-pct">${pct}%</div>
+      `;
+      container.appendChild(row);
+    });
+
+    // 비율 텍스트 생성
+    const parts = [];
+    if (counts.RR) parts.push(`${counts.RR} RR`);
+    if (counts.Rr) parts.push(`${counts.Rr} Rr`);
+    if (counts.rr) parts.push(`${counts.rr} rr`);
+    document.getElementById('geno-ratio').textContent = '비율 : ' + parts.join(' : ');
+  }
+
+  // ── 표현형 막대그래프 ──────────────────────────────────────────
+  function renderPhenoChart(counts) {
+    const total = 4;
+    const container = document.getElementById('pheno-chart');
+    container.innerHTML = '';
+
+    const items = [
+      { key: 'round',    label: '🟢 둥근',    colorClass: 'color-round' },
+      { key: 'wrinkled', label: '🟠 주름진',  colorClass: 'color-wrinkled' },
+    ];
+
+    items.forEach(({ key, label, colorClass }) => {
+      const cnt = counts[key];
+      const pct = (cnt / total * 100).toFixed(0);
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      row.innerHTML = `
+        <div class="bar-label" style="width:90px;font-size:0.82rem">${label}</div>
+        <div class="bar-track">
+          <div class="bar-fill ${colorClass}" style="width:${pct}%">
+            ${pct > 15 ? cnt + '/4' : ''}
+          </div>
+        </div>
+        <div class="bar-pct">${pct}%</div>
+      `;
+      container.appendChild(row);
+    });
+
+    const r = counts.round, w = counts.wrinkled;
+    let ratioText = '';
+    if (w === 0) ratioText = '둥근만 (4 : 0)';
+    else if (r === 0) ratioText = '주름진만 (0 : 4)';
+    else ratioText = `둥근 : 주름진 = ${r} : ${w}`;
+    document.getElementById('pheno-ratio').textContent = '비율 : ' + ratioText;
+  }
+
+  // ── 요약 카드 ─────────────────────────────────────────────────
+  function renderSummary(genoCounts, phenoCounts) {
+    const grid = document.getElementById('summary-grid');
+    grid.innerHTML = '';
+
+    const items = [
+      { cls: 'genotype', num: genoCounts.RR, label: 'RR 동형우성', icon: '🟢🟢' },
+      { cls: 'genotype', num: genoCounts.Rr, label: 'Rr 이형접합', icon: '🟢🟠' },
+      { cls: 'genotype', num: genoCounts.rr, label: 'rr 동형열성', icon: '🟠🟠' },
+      { cls: 'phenotype-round',    num: phenoCounts.round,    label: '둥근 완두 (우성)',  icon: '🟢' },
+      { cls: 'phenotype-wrinkled', num: phenoCounts.wrinkled, label: '주름진 완두 (열성)', icon: '🟠' },
+    ];
+
+    items.forEach(({ cls, num, label, icon }) => {
+      const div = document.createElement('div');
+      div.className = `summary-item ${cls}`;
+      div.innerHTML = `<div class="summary-num">${icon} ${num}/4</div>
+                       <div class="summary-desc">${label}</div>`;
+      grid.appendChild(div);
+    });
+  }
+
+  // ── 이벤트 ────────────────────────────────────────────────────
+  document.getElementById('parent1').addEventListener('change', update);
+  document.getElementById('parent2').addEventListener('change', update);
+
+  // 초기 실행
+  update();
+</script>
+</body>
+</html>
